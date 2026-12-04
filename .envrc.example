@@ -4,7 +4,10 @@
 # export DATABASE_URL=postgres://bbb:bbb@localhost:5435/bbb?sslmode=disable
 # Point at a local fixture server to test the poller without hitting pingry.org.
 # export BBB_URL=https://www.pingry.org/experience/community-life/bbb
-# Contact shown in the User-Agent: "BBBWatch/1.0 (+you@example.org)".
+# User-Agent sent when scraping BBB_URL. Defaults to "BBBWatch/1.0"
+# (with "(+$CONTACT_EMAIL)" when CONTACT_EMAIL is set).
+# export USER_AGENT="BBBWatch/1.0 (+you@example.org)"
+# Contact email (used as fallback in User-Agent and VAPID_SUBJECT).
 export CONTACT_EMAIL=
 # export POLL_INTERVAL=30m
 # Poll only from the first hour until the last, school time; 0-24 for always.

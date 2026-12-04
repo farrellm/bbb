@@ -104,10 +104,13 @@ func Load() (Config, error) {
 	}
 
 	// The User-Agent says who is polling and how to reach them.
-	cfg.UserAgent = "BBBWatch/1.0"
 	contact := os.Getenv("CONTACT_EMAIL")
-	if contact != "" {
-		cfg.UserAgent += " (+" + contact + ")"
+	cfg.UserAgent = strings.TrimSpace(os.Getenv("USER_AGENT"))
+	if cfg.UserAgent == "" {
+		cfg.UserAgent = "BBBWatch/1.0"
+		if contact != "" {
+			cfg.UserAgent += " (+" + contact + ")"
+		}
 	}
 
 	cfg.VAPIDPublic = os.Getenv("VAPID_PUBLIC")
