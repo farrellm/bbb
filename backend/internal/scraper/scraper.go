@@ -28,11 +28,13 @@ type Scraper struct {
 	Store   *store.Store
 	Signup  bbb.SignupDetector
 	// Location is the school's time zone.
-	Location      *time.Location
-	Interval      time.Duration
-	NightInterval time.Duration // 0 disables the overnight back-off
-	Log           *slog.Logger
-	Now           func() time.Time
+	Location *time.Location
+	Interval time.Duration
+	// Polls happen only from FirstHour:00 until LastHour:00 school time.
+	// A LastHour of 0 (unset) or 0 to 24 polls around the clock.
+	FirstHour, LastHour int
+	Log                 *slog.Logger
+	Now                 func() time.Time
 	// OnEvents, if set, is called after a run that recorded events, once
 	// they are committed.
 	OnEvents func()
@@ -126,11 +128,20 @@ func (s *Scraper) RunOnce(ctx context.Context) (Outcome, error) {
 	return out, nil
 }
 
-// Run polls until ctx is done. Errors are logged and back off
-// exponentially; they never stop the loop.
+// Run polls until ctx is done, only within the polling hours. Errors are
+// logged and back off exponentially; they never stop the loop.
 func (s *Scraper) Run(ctx context.Context) {
 	failures := 0
+	wait := s.untilOpen(s.now(), 0)
 	for {
+		if wait > 0 {
+			s.Log.Info("next poll", "at", s.now().Add(wait).Format(time.DateTime))
+			select {
+			case <-ctx.Done():
+				return
+			case <-time.After(wait):
+			}
+		}
 		out, err := s.RunOnce(ctx)
 		if ctx.Err() != nil {
 			return
@@ -147,12 +158,7 @@ func (s *Scraper) Run(ctx context.Context) {
 			}
 		}
 		s.checkStuck(ctx, err == nil)
-
-		select {
-		case <-ctx.Done():
-			return
-		case <-time.After(s.delay(failures)):
-		}
+		wait = s.delay(failures)
 	}
 }
 
@@ -188,18 +194,39 @@ func (s *Scraper) checkStuck(ctx context.Context, ok bool) {
 	}
 }
 
-// delay is the wait before the next poll: the interval (or the overnight
-// one), doubled for each consecutive failure up to maxBackoff, ±30 s.
+// delay is the wait before the next poll: the interval, doubled for each
+// consecutive failure up to maxBackoff, ±30 s, and put off to the next
+// opening if that lands outside the polling hours.
 func (s *Scraper) delay(failures int) time.Duration {
 	d := s.Interval
-	if h := s.now().Hour(); s.NightInterval > 0 && (h >= 23 || h < 6) {
-		d = s.NightInterval
-	}
 	for range min(failures, 8) {
 		d *= 2
 	}
 	d = min(d, maxBackoff)
 	// Jitter only spreads requests out; it needs no cryptographic quality.
 	d += time.Duration(rand.Int64N(int64(2*jitter))) - jitter //nolint:gosec // G404: not security-sensitive
-	return max(d, time.Second)
+	d = max(d, time.Second)
+	if w := s.untilOpen(s.now(), d); w != d {
+		return w + time.Duration(rand.Int64N(int64(jitter))) //nolint:gosec // G404: as above
+	}
+	return d
+}
+
+// untilOpen returns d if now+d is within the polling hours, else the wait
+// from now until they next open.
+func (s *Scraper) untilOpen(now time.Time, d time.Duration) time.Duration {
+	t := now.Add(d)
+	if s.LastHour == 0 || (s.FirstHour <= 0 && s.LastHour >= 24) {
+		return d
+	}
+	h := t.Hour()
+	if h >= s.FirstHour && h < s.LastHour {
+		return d
+	}
+	day := t.Day()
+	if h >= s.LastHour {
+		day++
+	}
+	open := time.Date(t.Year(), t.Month(), day, s.FirstHour, 0, 0, 0, t.Location())
+	return open.Sub(now)
 }

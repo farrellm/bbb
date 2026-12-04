@@ -47,8 +47,8 @@ pingry ──▶│ Poller (ticker, 5 min) → Parser → Differ → Events   �
 ```
 
 ### 1. Poller
-- Polls every 5 minutes by default (`POLL_INTERVAL`), with ±30 s of jitter. It doesn't poll faster, because Cloudflare caches the page for 300 s anyway.
-  An optional overnight back-off of 30 minutes between 11pm and 6am can be configured.
+- Polls every 30 minutes by default (`POLL_INTERVAL`), with ±30 s of jitter, and only from 7am to 5pm school time (`POLL_HOURS=7-17`; `0-24` for around the clock).
+  Outside those hours, including after a restart, it waits for the next opening. Polling more often than every 5 minutes gains nothing, because Cloudflare caches the page for 300 s.
 - Requests use an honest User-Agent: `BBBWatch/1.0 (+contact email)`. Timeout is 20 s, with exponential back-off when errors occur.
 - The SHA-256 of the raw body is stored in `scrape_runs`. If it matches the previous run's hash, parsing is skipped.
 

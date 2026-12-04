@@ -56,6 +56,12 @@ export function stamp(d: Date, now: Date): string {
   return `${monthDay.format(d)}, ${clock(d)}`;
 }
 
+// when is a time, with the day too unless it's today: "3:40pm", "Tue
+// 3:40pm", "Oct 2, 3:40pm".
+export function when(d: Date, now: Date): string {
+  return daysBetween(d, now) === 0 ? clock(d) : stamp(d, now);
+}
+
 // shortDate is "Oct 9".
 export function shortDate(d: Date): string {
   return monthDay.format(d);

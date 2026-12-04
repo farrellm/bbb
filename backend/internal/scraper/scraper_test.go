@@ -262,28 +262,57 @@ func TestCheckStuck(t *testing.T) {
 }
 
 func TestDelay(t *testing.T) {
-	night := time.Date(2026, time.October, 14, 23, 30, 0, 0, time.UTC)
 	day := time.Date(2026, time.October, 14, 12, 0, 0, 0, time.UTC)
-	s := &Scraper{Location: time.UTC, Interval: 5 * time.Minute, NightInterval: 30 * time.Minute}
+	s := &Scraper{Location: time.UTC, Interval: 30 * time.Minute}
 
 	tests := []struct {
-		at       time.Time
 		failures int
 		want     time.Duration
 	}{
-		{day, 0, 5 * time.Minute},
-		{night, 0, 30 * time.Minute},
-		{day, 1, 10 * time.Minute},
-		{day, 3, 40 * time.Minute},
-		{day, 10, time.Hour},
+		{0, 30 * time.Minute},
+		{1, time.Hour},
+		{10, time.Hour},
 	}
 	for _, tt := range tests {
-		s.Now = func() time.Time { return tt.at }
+		s.Now = func() time.Time { return day }
 		for range 20 {
 			d := s.delay(tt.failures)
 			if d < tt.want-jitter || d > tt.want+jitter {
-				t.Errorf("delay(%d) at %v = %v, want %v ± %v", tt.failures, tt.at, d, tt.want, jitter)
+				t.Errorf("delay(%d) = %v, want %v ± %v", tt.failures, d, tt.want, jitter)
 			}
+		}
+	}
+}
+
+func TestUntilOpen(t *testing.T) {
+	ny, err := time.LoadLocation("America/New_York")
+	if err != nil {
+		t.Fatal(err)
+	}
+	at := func(day, h, m int) time.Time { return time.Date(2026, time.November, day, h, m, 0, 0, ny) }
+	hours := &Scraper{FirstHour: 7, LastHour: 17}
+	always := &Scraper{FirstHour: 0, LastHour: 24}
+
+	tests := []struct {
+		name string
+		s    *Scraper
+		now  time.Time
+		d    time.Duration
+		want time.Duration
+	}{
+		{"within", hours, at(3, 12, 0), 30 * time.Minute, 30 * time.Minute},
+		{"lands at close", hours, at(3, 16, 30), 30 * time.Minute, 14*time.Hour + 30*time.Minute},
+		{"before open", hours, at(3, 5, 0), 0, 2 * time.Hour},
+		{"evening start", hours, at(3, 22, 0), 0, 9 * time.Hour},
+		{"at open", hours, at(3, 7, 0), 0, 0},
+		// 1 November 2026 is the end of daylight saving time: 25 hours.
+		{"across DST", hours, time.Date(2026, time.October, 31, 20, 0, 0, 0, ny), 0, 12 * time.Hour},
+		{"around the clock", always, at(3, 3, 0), 30 * time.Minute, 30 * time.Minute},
+		{"unset", &Scraper{}, at(3, 3, 0), 30 * time.Minute, 30 * time.Minute},
+	}
+	for _, tt := range tests {
+		if got := tt.s.untilOpen(tt.now, tt.d); got != tt.want {
+			t.Errorf("%s: untilOpen(%v, %v) = %v, want %v", tt.name, tt.now, tt.d, got, tt.want)
 		}
 	}
 }

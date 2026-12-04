@@ -87,14 +87,15 @@ func run(ctx context.Context) error {
 	notifier.Location = cfg.SchoolTZ
 
 	sc := &scraper.Scraper{
-		Fetcher:       bbb.NewFetcher(cfg.BBBURL, cfg.UserAgent),
-		Store:         st,
-		Signup:        bbb.SignupDetector{Hosts: cfg.SignupHosts},
-		Location:      cfg.SchoolTZ,
-		Interval:      cfg.PollInterval,
-		NightInterval: cfg.NightPollInterval,
-		Log:           log,
-		OnEvents:      notifier.Kick,
+		Fetcher:   bbb.NewFetcher(cfg.BBBURL, cfg.UserAgent),
+		Store:     st,
+		Signup:    bbb.SignupDetector{Hosts: cfg.SignupHosts},
+		Location:  cfg.SchoolTZ,
+		Interval:  cfg.PollInterval,
+		FirstHour: cfg.PollFirstHour,
+		LastHour:  cfg.PollLastHour,
+		Log:       log,
+		OnEvents:  notifier.Kick,
 		OnStuck: func(ctx context.Context, runs int) {
 			notifier.Alert(ctx, notify.ScraperStuck(runs))
 		},
@@ -161,7 +162,8 @@ func run(ctx context.Context) error {
 	})
 	if !*noPoll {
 		g.Go(func() error {
-			log.Info("poller started", "url", cfg.BBBURL, "interval", cfg.PollInterval)
+			log.Info("poller started", "url", cfg.BBBURL, "interval", cfg.PollInterval,
+				"hours", fmt.Sprintf("%d-%d", cfg.PollFirstHour, cfg.PollLastHour))
 			sc.Run(ctx)
 			return nil
 		})

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -19,13 +20,13 @@ type Config struct {
 	BBBURL    string
 	UserAgent string
 	// PollInterval is the time between polls. Cloudflare caches the page
-	// for 300 s, so polling faster gains nothing.
+	// for 300 s, so polling faster than that would gain nothing.
 	PollInterval time.Duration
-	// NightPollInterval, when non-zero, replaces PollInterval from 11pm to
-	// 6am school time.
-	NightPollInterval time.Duration
+	// Polls happen only from PollFirstHour:00 until PollLastHour:00 school
+	// time (POLL_HOURS, such as 7-17; 0-24 polls around the clock).
+	PollFirstHour, PollLastHour int
 	// SchoolTZ is the school's time zone, used for deadline years and the
-	// overnight back-off.
+	// polling hours.
 	SchoolTZ    *time.Location
 	SignupHosts []string
 
@@ -128,11 +129,16 @@ func Load() (Config, error) {
 	}
 
 	var err error
-	if cfg.PollInterval, err = duration("POLL_INTERVAL", 5*time.Minute); err != nil {
+	if cfg.PollInterval, err = duration("POLL_INTERVAL", 30*time.Minute); err != nil {
 		return cfg, err
 	}
-	if cfg.NightPollInterval, err = duration("NIGHT_POLL_INTERVAL", 0); err != nil {
-		return cfg, err
+	hours := env("POLL_HOURS", "7-17")
+	first, last, ok := strings.Cut(hours, "-")
+	if cfg.PollFirstHour, err = strconv.Atoi(first); err == nil {
+		cfg.PollLastHour, err = strconv.Atoi(last)
+	}
+	if !ok || err != nil || cfg.PollFirstHour < 0 || cfg.PollFirstHour >= cfg.PollLastHour || cfg.PollLastHour > 24 {
+		return cfg, fmt.Errorf("POLL_HOURS %q: want first-last hours, such as 7-17 or 0-24", hours)
 	}
 	if cfg.SchoolTZ, err = time.LoadLocation(env("SCHOOL_TZ", "America/New_York")); err != nil {
 		return cfg, fmt.Errorf("SCHOOL_TZ: %w", err)

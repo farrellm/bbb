@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ago, clock, dayHeading, due, stamp } from "./time";
+import { ago, clock, dayHeading, due, stamp, when } from "./time";
 
 const now = new Date(2026, 9, 14, 15, 40); // Wed Oct 14 2026, 3:40pm
 
@@ -19,6 +19,14 @@ describe("ago", () => {
     expect(ago(new Date(2026, 9, 14, 9, 0), now)).toBe("6 hours ago");
     expect(ago(new Date(2026, 9, 13, 23, 0), now)).toBe("yesterday");
     expect(ago(new Date(2026, 9, 9, 9, 0), now)).toBe("on Oct 9");
+  });
+});
+
+describe("when", () => {
+  it("adds the day only when it isn't today", () => {
+    expect(when(new Date(2026, 9, 14, 10, 39), now)).toBe("10:39am");
+    expect(when(new Date(2026, 9, 12, 10, 39), now)).toBe("Mon 10:39am");
+    expect(when(new Date(2026, 9, 2, 8, 5), now)).toBe("Oct 2, 8:05am");
   });
 });
 

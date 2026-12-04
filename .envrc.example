@@ -6,9 +6,9 @@
 # export BBB_URL=https://www.pingry.org/experience/community-life/bbb
 # Contact shown in the User-Agent: "BBBWatch/1.0 (+you@example.org)".
 export CONTACT_EMAIL=
-# export POLL_INTERVAL=5m
-# Slower polling from 11pm to 6am school time; unset to disable.
-# export NIGHT_POLL_INTERVAL=30m
+# export POLL_INTERVAL=30m
+# Poll only from the first hour until the last, school time; 0-24 for always.
+# export POLL_HOURS=7-17
 # export SCHOOL_TZ=America/New_York
 # Comma-separated additions to the built-in signup host patterns.
 # export SIGNUP_HOSTS_EXTRA=example-signups.com

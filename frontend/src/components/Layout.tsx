@@ -5,7 +5,7 @@ import { useEffect } from "react";
 import { Outlet, Link as RouterLink } from "react-router";
 import { api, data } from "../api/client";
 import { setBadge } from "../lib/push";
-import { ago, clock } from "../lib/time";
+import { ago, when } from "../lib/time";
 import { useLoad } from "../lib/useLoad";
 import { useNow, useOnReturn } from "../lib/useNow";
 import DiffSheet from "./DiffSheet";
@@ -64,9 +64,9 @@ export default function Layout() {
         </Typography>
         {st?.failing === true && st.checkedAt !== null && (
           <Alert severity="warning" variant="outlined" sx={{ mt: 1 }}>
-            Couldn't reach pingry.org at {clock(new Date(st.checkedAt))}.
+            Couldn't reach pingry.org at {when(new Date(st.checkedAt), now)}.
             {st.okAt !== null &&
-              ` Showing the page as of ${clock(new Date(st.okAt))}.`}
+              ` Showing the page as of ${when(new Date(st.okAt), now)}.`}
           </Alert>
         )}
       </Box>
