@@ -316,3 +316,30 @@ func TestUntilOpen(t *testing.T) {
 		}
 	}
 }
+
+func TestRunOnceCommand(t *testing.T) {
+	sc, _, _ := setup(t)
+	sc.Fetcher.Command = "cat ../bbb/testdata/bbb-sample.html"
+	ctx := context.Background()
+
+	out, err := sc.RunOnce(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !out.Baseline || out.Items != 41 {
+		t.Errorf("first command run: %+v", out)
+	}
+
+	out, err = sc.RunOnce(ctx)
+	if err != nil || !out.Unchanged {
+		t.Errorf("second command run: %+v, %v", out, err)
+	}
+
+	runs, err := sc.Store.ListRuns(ctx, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(runs) != 2 || runs[0].HTTPStatus != nil || runs[1].HTTPStatus != nil {
+		t.Errorf("runs = %+v, want 2 runs with nil HTTPStatus", runs)
+	}
+}

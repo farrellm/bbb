@@ -17,7 +17,10 @@ import (
 type Config struct {
 	DatabaseURL string
 	// BBBURL is the page to poll; point it at a local fixture server to test.
-	BBBURL    string
+	BBBURL string
+	// FetchCmd, if non-empty, is a shell command (`sh -c`) that writes the
+	// page HTML to stdout instead of fetching BBBURL over HTTP.
+	FetchCmd  string
 	UserAgent string
 	// PollInterval is the time between polls. Cloudflare caches the page
 	// for 300 s, so polling faster than that would gain nothing.
@@ -82,6 +85,7 @@ func Load() (Config, error) {
 	cfg := Config{
 		DatabaseURL: env("DATABASE_URL", "postgres://bbb:bbb@localhost:5435/bbb?sslmode=disable"),
 		BBBURL:      env("BBB_URL", bbb.DefaultURL),
+		FetchCmd:    strings.TrimSpace(os.Getenv("FETCH_CMD")),
 		SignupHosts: bbb.DefaultSignupHosts,
 
 		ListenAddr:         env("LISTEN_ADDR", "127.0.0.1:8094"),

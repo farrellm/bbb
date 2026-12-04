@@ -1,12 +1,17 @@
 package bbb
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"os"
+	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -14,16 +19,24 @@ import (
 const DefaultURL = "https://www.pingry.org/experience/community-life/bbb"
 
 // maxBodyBytes bounds a fetch; the page is about 134 KB.
-const maxBodyBytes = 8 << 20
+const (
+	maxBodyBytes   = 8 << 20
+	maxStderrBytes = 4 << 10
+)
 
-// Fetcher downloads the page.
+// defaultCommandTimeout bounds a shell-command fetch when CommandTimeout is unset.
+const defaultCommandTimeout = 2 * time.Minute
+
+// Fetcher downloads the page over HTTP, or runs Command via `sh -c` when set.
 type Fetcher struct {
-	Client    *http.Client
-	URL       string
-	UserAgent string
+	Client         *http.Client
+	URL            string
+	UserAgent      string
+	Command        string
+	CommandTimeout time.Duration
 }
 
-// NewFetcher returns a Fetcher with a 20 s timeout.
+// NewFetcher returns a Fetcher with a 20 s HTTP timeout.
 func NewFetcher(url, userAgent string) *Fetcher {
 	return &Fetcher{
 		Client:    &http.Client{Timeout: 20 * time.Second},
@@ -44,9 +57,14 @@ type StatusError struct{ Status int }
 
 func (e *StatusError) Error() string { return fmt.Sprintf("bbb fetch: HTTP %d", e.Status) }
 
-// Fetch downloads the page. A non-200 response returns the status in
-// Fetched along with a *StatusError.
+// Fetch downloads the page. When Command is non-empty, it runs the command via
+// `sh -c` and reads the page from stdout; otherwise it fetches URL over HTTP
+// (where a non-200 response returns the status in Fetched along with a
+// *StatusError).
 func (f *Fetcher) Fetch(ctx context.Context) (Fetched, error) {
+	if f.Command != "" {
+		return f.fetchCommand(ctx)
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, f.URL, nil)
 	if err != nil {
 		return Fetched{}, fmt.Errorf("bbb fetch: %w", err)
@@ -68,6 +86,61 @@ func (f *Fetcher) Fetch(ctx context.Context) (Fetched, error) {
 		return Fetched{Status: resp.StatusCode}, fmt.Errorf("bbb fetch: read body: %w", err)
 	}
 	return Fetched{Status: resp.StatusCode, Body: body, Hash: BodyHash(body)}, nil
+}
+
+func (f *Fetcher) fetchCommand(ctx context.Context) (Fetched, error) {
+	timeout := f.CommandTimeout
+	if timeout <= 0 {
+		timeout = defaultCommandTimeout
+	}
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	cmd := exec.CommandContext(ctx, "sh", "-c", f.Command) //nolint:gosec // G204: FETCH_CMD is operator-configured
+	cmd.WaitDelay = 5 * time.Second
+	if f.URL != "" {
+		cmd.Env = append(os.Environ(), "BBB_URL="+f.URL)
+	}
+
+	stdout := &limitBuffer{limit: maxBodyBytes}
+	stderr := &limitBuffer{limit: maxStderrBytes}
+	cmd.Stdout = stdout
+	cmd.Stderr = stderr
+
+	if err := cmd.Run(); err != nil {
+		if msg := strings.TrimSpace(stderr.buf.String()); msg != "" {
+			return Fetched{}, fmt.Errorf("bbb fetch command: %w: %s", err, msg)
+		}
+		return Fetched{}, fmt.Errorf("bbb fetch command: %w", err)
+	}
+	if stdout.overflow {
+		return Fetched{}, fmt.Errorf("bbb fetch command: stdout exceeded %d bytes", maxBodyBytes)
+	}
+	body := stdout.buf.Bytes()
+	if len(body) == 0 {
+		return Fetched{}, errors.New("bbb fetch command: empty stdout")
+	}
+	return Fetched{Body: body, Hash: BodyHash(body)}, nil
+}
+
+type limitBuffer struct {
+	buf      bytes.Buffer
+	limit    int
+	overflow bool
+}
+
+func (b *limitBuffer) Write(p []byte) (int, error) {
+	rem := b.limit - b.buf.Len()
+	if rem <= 0 {
+		b.overflow = true
+		return len(p), nil
+	}
+	if len(p) > rem {
+		b.overflow = true
+		_, _ = b.buf.Write(p[:rem])
+		return len(p), nil
+	}
+	return b.buf.Write(p)
 }
 
 // BodyHash is the hex sha256 of a raw page body.

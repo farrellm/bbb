@@ -86,8 +86,10 @@ func run(ctx context.Context) error {
 	notifier := notify.New(st, sender, log)
 	notifier.Location = cfg.SchoolTZ
 
+	fetcher := bbb.NewFetcher(cfg.BBBURL, cfg.UserAgent)
+	fetcher.Command = cfg.FetchCmd
 	sc := &scraper.Scraper{
-		Fetcher:   bbb.NewFetcher(cfg.BBBURL, cfg.UserAgent),
+		Fetcher:   fetcher,
 		Store:     st,
 		Signup:    bbb.SignupDetector{Hosts: cfg.SignupHosts},
 		Location:  cfg.SchoolTZ,
@@ -162,7 +164,8 @@ func run(ctx context.Context) error {
 	})
 	if !*noPoll {
 		g.Go(func() error {
-			log.Info("poller started", "url", cfg.BBBURL, "interval", cfg.PollInterval,
+			log.Info("poller started", "url", cfg.BBBURL, "fetch_cmd", cfg.FetchCmd != "",
+				"interval", cfg.PollInterval,
 				"hours", fmt.Sprintf("%d-%d", cfg.PollFirstHour, cfg.PollLastHour))
 			sc.Run(ctx)
 			return nil

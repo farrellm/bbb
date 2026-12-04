@@ -4,6 +4,9 @@
 # export DATABASE_URL=postgres://bbb:bbb@localhost:5435/bbb?sslmode=disable
 # Point at a local fixture server to test the poller without hitting pingry.org.
 # export BBB_URL=https://www.pingry.org/experience/community-life/bbb
+# Optional shell command (run via `sh -c`, with $BBB_URL set) that writes the
+# page HTML to stdout instead of fetching BBB_URL over HTTP.
+# export FETCH_CMD=
 # User-Agent sent when scraping BBB_URL. Defaults to "BBBWatch/1.0"
 # (with "(+$CONTACT_EMAIL)" when CONTACT_EMAIL is set).
 # export USER_AGENT="BBBWatch/1.0 (+you@example.org)"

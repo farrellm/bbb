@@ -5,7 +5,7 @@ import "testing"
 func clearEnv(t *testing.T) {
 	t.Helper()
 	for _, k := range []string{
-		"DATABASE_URL", "BBB_URL", "USER_AGENT", "CONTACT_EMAIL",
+		"DATABASE_URL", "BBB_URL", "FETCH_CMD", "USER_AGENT", "CONTACT_EMAIL",
 		"LISTEN_ADDR", "PUBLIC_URL", "WEB_DIR", "SESSION_SECRET",
 		"GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "ADMIN_EMAILS",
 		"VAPID_PUBLIC", "VAPID_PRIVATE", "VAPID_SUBJECT",
@@ -64,5 +64,25 @@ func TestLoadUserAgent(t *testing.T) {
 				t.Errorf("UserAgent = %q, want %q", cfg.UserAgent, tc.want)
 			}
 		})
+	}
+}
+
+func TestLoadFetchCmd(t *testing.T) {
+	clearEnv(t)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.FetchCmd != "" {
+		t.Errorf("default FetchCmd = %q, want empty", cfg.FetchCmd)
+	}
+
+	t.Setenv("FETCH_CMD", "  cat /tmp/page.html  ")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.FetchCmd != "cat /tmp/page.html" {
+		t.Errorf("FetchCmd = %q, want %q", cfg.FetchCmd, "cat /tmp/page.html")
 	}
 }
